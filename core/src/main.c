@@ -3,12 +3,12 @@
 #include "gpio.h" // include our (basic) gpio library
 
 int main(void) {
-
+  SysTick_init() ;
   gpioToggleLed() ;
 
   return 0;
 }
 
-extern "C" void _init(void) {;}
+void _init(void) {;}
 // Define a empty SystemInit function
-extern "C" void SystemInit() {;}
+void SystemInit() {;}

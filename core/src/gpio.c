@@ -3,11 +3,23 @@
 #define STM32F100xB // Define the STM32 used BEFORE INCLUDING THE LIBRARY
 #include "stm32f1xx.h" // Include the STM32 library
 
-// Define the spin (delay) function
-static inline void spin(volatile uint32_t count)
-{
-  while (count--) asm("nop"); // Run the 'nop' assembler operation
+
+void SysTick_init(void){
+  // SysTick встроенный 8МГц генератор AHB шины
+  SysTick->LOAD = 8000 - 1;     /* 8000/(8*10^6) = 1*10^-3 = 1мс */
+  // Без создания прерываний по срабатыванию счетчика
+  SET_BIT(SysTick->CTRL, SysTick_CTRL_CLKSOURCE_Msk|SysTick_CTRL_ENABLE_Msk);  
+  // Внешнее тактирование задается в RCC
 }
+
+
+void delayMs(uint32_t millisec){
+  SysTick->VAL = 0;
+  for(uint32_t i=0; i < millisec; i++){
+    while(!READ_BIT(SysTick->CTRL,SysTick_CTRL_COUNTFLAG_Msk)){ asm("nop");}
+  }
+}
+
 
 void gpioToggleLed()
 {        
@@ -21,11 +33,9 @@ void gpioToggleLed()
 
   for (;;) // Infinite loop
     {
-      //GPIOA->ODR |= GPIO_ODR_OD5 ; // Turn pin 5 of GPIOA on
       GPIOC->BSRR = GPIO_BSRR_BS9;  /* установить PC9 — светодиод горит */
-      spin(999999) ; // Add some delay
-      //GPIOA->ODR &= ~GPIO_ODR_OD5 ; // Turn pin 5 of GPIOA off
-      GPIOC->BSRR = GPIO_BSRR_BR9;   /* сбросить PC9 — светодиод погас */
-      spin(999999) ; //Add some delay
+      delayMs(5000);		    /* 5c задержки */
+      GPIOC->BSRR = GPIO_BSRR_BR9; /* сбросить PC9 — светодиод погас */
+      delayMs(5000);		    /* 5c задержки */
     }
 }
