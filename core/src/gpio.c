@@ -16,7 +16,7 @@ void SysTick_init(void){
 void delayMs(uint32_t millisec){
   SysTick->VAL = 0;
   for(uint32_t i=0; i < millisec; i++){
-    while(!READ_BIT(SysTick->CTRL,SysTick_CTRL_COUNTFLAG_Msk)){ asm("nop");}
+    while(!READ_BIT(SysTick->CTRL,SysTick_CTRL_COUNTFLAG_Msk)){ __asm__("nop");}
   }
 }
 

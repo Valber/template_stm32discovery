@@ -53,29 +53,58 @@ OD  = $(TOOLCHAIN)/bin/arm-none-eabi-objdump
 OS  = $(TOOLCHAIN)/bin/arm-none-eabi-size
 
 # Assembly directives.
-ASFLAGS += -c
-ASFLAGS += -Og
 ASFLAGS += -mcpu=$(MCU_SPEC)
 ASFLAGS += -mthumb
+ASFLAGS += -c
+ASFLAGS += -Og
 ASFLAGS += -Wall
 ASFLAGS += -fmessage-length=0 # сообщения об ошибках не переносятся а пишутся в одну строку
 
+# --- архитектура ядра ---
+BASEFLAGS += -mcpu=$(MCU_SPEC)
+BASEFLAGS += -mthumb
+#BASEFLAGS += -march=armv7e-m
+#BASEFLAGS += -mfloat-abi=hard
+#BASEFLAGS += -mfpu=$(FPU_SPEC)
+
+# --- диагностика и отладка ---
+BASEFLAGS += -Wall
+BASEFLAGS += -Wextra
+BASEFLAGS += -g3
+BASEFLAGS += -Og
+
+# --- компоновка кода ---
+#BASEFLAGS += -fno-inline
+BASEFLAGS += -fmessage-length=0
+BASEFLAGS += -fno-common        # в GCC 10+ поведение по умолчанию, но явное лучше
+BASEFLAGS += -ffunction-sections -fdata-sections
+
+
+
 # C and C++ compilation directives
-CPPFLAGS += -mcpu=$(MCU_SPEC)
-CPPFLAGS += -mthumb
-#CPPFLAGS += -march=armv7e-m
-#CPPFLAGS += -mfloat-abi=hard
-#CPPFLAGS += -mfpu=$(FPU_SPEC)
-CPPFLAGS += -Wall
-CPPFLAGS += -g3
-CPPFLAGS += -Og
-#CPPFLAGS += -fno-inline
-CPPFLAGS += -fmessage-length=0 -fno-common # проблемы с линковкой
-CPPFLAGS += -ffunction-sections -fdata-sections # функция и каждая переменная кладутся в секции
-CPPFLAGS += -fno-exceptions # отключить исключения в микроконтроллерах их некому ловить
-CPPFLAGS += -fno-rtti # убрать генерацию таблицы типов для экономии места
-CPPFLAGS += -std=c++11 # типо новые фишки не нужны в микрах
+# --- отсечь дорогие части C++ в bare-metal ---
+CPPFLAGS += -fno-exceptions     # раскрутка исключений не нужна: ловить их некому
+CPPFLAGS += -fno-rtti           # таблицы типов — расход флеша впустую
+CPPFLAGS += -fno-use-cxa-atexit # деструкторы статических объектов: без __cxa_atexit
+CPPFLAGS += -fno-threadsafe-statics  # без блокировок вокруг локальных static
+
+# --- язык и предупрежения ---
+CPPFLAGS += -std=c++11
+#CPPFLAGS += -Woverloaded-virtual
+#CPPFLAGS += -Wnon-virtual-dtor
+#CPPFLAGS += -Wold-style-cast    # споры о вкусе, но в embedded часто включают
+
 CPPFLAGS += $(INC_DIRS_FLAG)
+
+# --- язык ---
+CFLAGS += -std=c11
+
+# --- предупреждения, существующие только в C ---
+#CFLAGS += -Wstrict-prototypes
+#CFLAGS += -Wmissing-prototypes
+#CFLAGS += -Wnested-externs
+#CFLAGS += -Wold-style-definition
+CFLAGS += $(INC_DIRS_FLAG)
 
 # Linker directives.
 LSCRIPT = $(LD_SCRIPT)
@@ -125,9 +154,9 @@ all: $(TARGET).bin
 
 $(BUILD_DIR)/%.o: %.s
 	@mkdir -p $(dir $@)
-#	$(AS) -x assembler-with-cpp $(ASFLAGS) $< -o $@
+	$(AS) -x assembler-with-cpp $(ASFLAGS) $< -o $@
 #в discovery нет arm режим
-	$(CPP) -c $(CPPFLAGS) $< -o $@
+#	$(CPP) -c $(CPPFLAGS) $< -o $@
 
 
 
@@ -135,11 +164,11 @@ $(BUILD_DIR)/%.o: %.s
 
 $(BUILD_DIR)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(CPP) -c $(CPPFLAGS) $< -o $@
+	$(AS) -c $(BASEFLAGS) $(CFLAGS) $< -o $@
 
 $(BUILD_DIR)/%.o: %.cpp
 	mkdir -p $(dir $@)
-	$(CPP) -c $(CPPFLAGS) $< -o $@
+	$(CPP) -c $(BASEFLAGS) $(CPPFLAGS) $< -o $@
 
 $(TARGET).elf: $(OBJS)
 	@mkdir -p $(dir $@)
